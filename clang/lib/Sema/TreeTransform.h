@@ -16170,6 +16170,8 @@ TreeTransform<Derived>::TransformLambdaExpr(LambdaExpr *E) {
        (!getSema().currentEvaluationContext().ManglingContextDecl ||
         !isa<VarDecl>(
            getSema().currentEvaluationContext().ManglingContextDecl)))) &&
+      !(dyn_cast_or_null<CXXRecordDecl>(DC->getParent()) &&
+        cast<CXXRecordDecl>(DC->getParent())->isGenericLambda()) &&
        (DC->isFileContext() || !DC->getParent()->isDependentContext()))
     DependencyKind = CXXRecordDecl::LDK_NeverDependent;
 
