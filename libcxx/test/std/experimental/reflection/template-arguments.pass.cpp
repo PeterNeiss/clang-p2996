@@ -333,6 +333,49 @@ static_assert(type_of(template_arguments_of(^^RefCls<d.b>)[0]) == ^^int);
 
 }  // namespace subobject_reflection_arguments
 
+                              // ==================
+                              // pointer_arguments
+                              // ==================
+
+namespace pointer_arguments {
+struct S {
+  int m;
+  constexpr int fn() const { return 3; }
+};
+inline constexpr S obj{7};
+constexpr int free_fn() { return 5; }
+
+template <const S *> struct Ptr {};
+template <int (*)()> struct FnPtr {};
+template <int S::*> struct MemPtr {};
+template <int (S::*)() const> struct MemFnPtr {};
+template <const S &> struct Ref {};
+
+// The value of a pointer, not the entity that it points to
+// ([meta.reflection.queries]).
+constexpr auto ptr = template_arguments_of(^^Ptr<&obj>)[0];
+static_assert(is_value(ptr) && type_of(ptr) == ^^const S *);
+static_assert(extract<const S *>(ptr) == &obj);
+static_assert(ptr == std::meta::reflect_constant(&obj));
+static_assert([:ptr:]->m == 7);
+
+constexpr auto fn_ptr = template_arguments_of(^^FnPtr<&free_fn>)[0];
+static_assert(is_value(fn_ptr) && type_of(fn_ptr) == ^^int (*)());
+static_assert(extract<int (*)()>(fn_ptr)() == 5);
+
+constexpr auto mem_ptr = template_arguments_of(^^MemPtr<&S::m>)[0];
+static_assert(is_value(mem_ptr) && type_of(mem_ptr) == ^^int S::*);
+static_assert(obj.*extract<int S::*>(mem_ptr) == 7);
+
+constexpr auto mem_fn_ptr = template_arguments_of(^^MemFnPtr<&S::fn>)[0];
+static_assert(is_value(mem_fn_ptr));
+static_assert((obj.*extract<int (S::*)() const>(mem_fn_ptr))() == 3);
+
+// The object that a reference refers to.
+static_assert(!is_value(template_arguments_of(^^Ref<obj>)[0]));
+static_assert(type_of(template_arguments_of(^^Ref<obj>)[0]) == ^^const S);
+}  // namespace pointer_arguments
+
                    // =======================================
                    // bb_clang_p2996_issue_41_regression_test
                    // =======================================

@@ -1420,8 +1420,23 @@ static APValue getNthTemplateArgument(ASTContext &C,
       if (TName.getKind() == TemplateName::QualifiedTemplate)
         TName = TName.getAsQualifiedTemplateName()->getUnderlyingTemplate();
       return makeReflection(TName);
-    } case TemplateArgument::Declaration:
-      return makeReflection(templArgument.getAsDecl());
+    }
+    case TemplateArgument::Declaration: {
+      // The entity itself for a parameter of reference type, else the value: a
+      // pointer to the entity or to the member.
+      ValueDecl *VD = templArgument.getAsDecl();
+      QualType ParamTy = templArgument.getParamTypeForDecl();
+      if (ParamTy->isMemberPointerType())
+        return APValue(VD, /*IsDerivedMember=*/false,
+                       ArrayRef<const CXXRecordDecl *>())
+            .Lift(ParamTy);
+      if (ParamTy->isPointerType())
+        return APValue(VD, CharUnits::Zero(),
+                       ArrayRef<APValue::LValuePathEntry>(),
+                       /*OnePastTheEnd=*/false)
+            .Lift(ParamTy);
+      return makeReflection(VD);
+    }
     case TemplateArgument::NullPtr: {
       APValue NullPtrValue((ValueDecl *)nullptr,
                            CharUnits::fromQuantity(C.getTargetNullPointerValue(
