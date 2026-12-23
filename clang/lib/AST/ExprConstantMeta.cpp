@@ -1325,7 +1325,7 @@ static QualType desugarType(QualType QT, bool UnwrapAliases, bool DropCV,
     else if (auto *TST = dyn_cast<TemplateSpecializationType>(QT);
              TST && UnwrapAliases && TST->isTypeAlias())
       QT = TST->getAliasedType();
-    else if (auto *AT = dyn_cast<AutoType>(QT))
+    else if (auto *AT = dyn_cast<AutoType>(QT); AT && AT->isDeduced())
       QT = AT->desugar();
     else if (auto *RT = dyn_cast<ReferenceType>(QT); RT && DropRefs)
       QT = RT->getPointeeType();
@@ -1552,6 +1552,11 @@ static bool isReflectableDecl(MetaActions &Meta, ASTContext &C, Decl *D) {
   }
 
   if (isa<ClassTemplateSpecializationDecl, VarTemplateSpecializationDecl>(D))
+    return false;
+
+  // A variable is not members-of-representable while its type contains an
+  // undeduced placeholder: its own initializer may enumerate its namespace.
+  if (auto *VD = dyn_cast<VarDecl>(D); VD && VD->getType()->isUndeducedType())
     return false;
 
   return D->getCanonicalDecl() == D;
