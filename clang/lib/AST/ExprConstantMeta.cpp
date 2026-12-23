@@ -1577,6 +1577,23 @@ static bool isReflectableDecl(MetaActions &Meta, ASTContext &C, Decl *D) {
   return D->getCanonicalDecl() == D;
 }
 
+/// Returns the block that reopens the namespace after 'NS', if there is one.
+/// (The redeclaration chain only links to the previous block.)
+static NamespaceDecl *getNextBlock(NamespaceDecl *NS) {
+  NamespaceDecl *Next = nullptr;
+  for (NamespaceDecl *R = NS->getMostRecentDecl(); R != NS;
+       R = R->getPreviousDecl())
+    Next = R;
+  return Next;
+}
+
+/// Returns the first declaration in 'NS' or in the blocks after it.
+static Decl *getFirstDeclFromBlock(NamespaceDecl *NS) {
+  while (NS && NS->decls_empty())
+    NS = getNextBlock(NS);
+  return NS ? *NS->decls_begin() : nullptr;
+}
+
 /// Filter non-reflectable members.
 static Decl *findIterableMember(MetaActions &Meta, ASTContext &C, Decl *D,
                                 bool Inclusive) {
@@ -1612,10 +1629,8 @@ static Decl *findIterableMember(MetaActions &Meta, ASTContext &C, Decl *D,
 
       // In the case of namespaces, walk the redeclaration chain.
       if (auto *NSDecl = dyn_cast<NamespaceDecl>(DC)) {
-        while (!D && NSDecl) {
-          NSDecl = NSDecl->getPreviousDecl();
-          D = NSDecl ? *NSDecl->decls_begin() : nullptr;
-        }
+        if (!D)
+          D = getFirstDeclFromBlock(getNextBlock(NSDecl));
 
         if (!D) {
           auto *Canonical = cast<NamespaceDecl>(DC->getPrimaryContext());
@@ -2628,9 +2643,14 @@ bool get_begin_member_decl_of(APValue &Result, ASTContext &C, MetaActions &Meta,
     if (auto *A = dyn_cast<NamespaceAliasDecl>(NS))
       NS = A->getNamespace();
 
-    DeclContext *DC = cast<DeclContext>(NS->getMostRecentDecl());
-
-    Decl *beginMember = findIterableMember(Meta, C, *DC->decls_begin(), true);
+    // Start with the first block of a namespace: members appear in the order in
+    // which they are declared.
+    Decl *First;
+    if (auto *NSDecl = dyn_cast<NamespaceDecl>(NS))
+      First = getFirstDeclFromBlock(NSDecl->getFirstDecl());
+    else
+      First = *cast<DeclContext>(NS->getMostRecentDecl())->decls_begin();
+    Decl *beginMember = findIterableMember(Meta, C, First, true);
     if (!beginMember)
       return SetAndSucceed(Result, Sentinel);
     return SetAndSucceed(Result,

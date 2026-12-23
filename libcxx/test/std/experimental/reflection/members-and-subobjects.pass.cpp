@@ -256,6 +256,38 @@ static_assert(members_of(^^multiple_blocks,
                          access_context::unchecked()).size() == 5);
 }  // namespace language_linkage_specifiers
 
+                          // ===================
+                          // reopened_namespaces
+                          // ===================
+
+namespace reopened_namespaces {
+namespace NS {}
+namespace NS {
+inline constexpr int a = 1;
+extern "C" {
+void b();
+}
+}  // namespace NS
+namespace NS {
+struct c;
+}  // namespace NS
+namespace NS {}
+namespace NS {
+struct c {};
+void d();
+}  // namespace NS
+namespace NS {}
+
+// The members appear in the order in which they are declared.
+consteval bool in_order() {
+  auto members = members_of(^^NS, access_context::unchecked());
+  return members.size() == 4 && identifier_of(members[0]) == "a" &&
+         identifier_of(members[1]) == "b" &&
+         identifier_of(members[2]) == "c" && identifier_of(members[3]) == "d";
+}
+static_assert(in_order());
+}  // namespace reopened_namespaces
+
                          // ==========================
                          // inaccessible_class_members
                          // ==========================
