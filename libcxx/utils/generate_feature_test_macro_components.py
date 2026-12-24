@@ -324,6 +324,11 @@ feature_test_macros = [
             "headers": ["concepts"],
         },
         {
+            "name": "__cpp_lib_constant_wrapper",
+            "values": {"c++26": 202606},
+            "headers": ["utility"],
+        },
+        {
             "name": "__cpp_lib_constexpr_algorithms",
             "values": {
                 "c++20": 201806,
@@ -1076,6 +1081,11 @@ feature_test_macros = [
         },
         {
             "name": "__cpp_lib_ranges_as_rvalue",
+            "values": {"c++23": 202207},
+            "headers": ["ranges"],
+        },
+        {
+            "name": "__cpp_lib_ranges_cartesian_product",
             "values": {"c++23": 202207},
             "headers": ["ranges"],
         },
