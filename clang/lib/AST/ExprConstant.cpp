@@ -66,6 +66,7 @@
 #include "llvm/Support/SipHash.h"
 #include "llvm/Support/TimeProfiler.h"
 #include "llvm/Support/raw_ostream.h"
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <optional>
@@ -15975,6 +15976,36 @@ bool FloatExprEvaluator::VisitCallExpr(const CallExpr *E) {
 
   case Builtin::BI__arithmetic_fence:
     return EvaluateFloat(E->getArg(0), Result, Info);
+
+  // P0533/P1383 make the functions of <cmath> constexpr. These three are
+  // evaluated in the default rounding mode, and not where a domain or range
+  // error would set errno or raise an exception at run time.
+  case Builtin::BI__builtin_fma:
+  case Builtin::BI__builtin_fmaf:
+  case Builtin::BI__builtin_fmal: {
+    APFloat Factor(0.), Addend(0.);
+    if (!EvaluateFloat(E->getArg(0), Result, Info) ||
+        !EvaluateFloat(E->getArg(1), Factor, Info) ||
+        !EvaluateFloat(E->getArg(2), Addend, Info))
+      return false;
+    Result.fusedMultiplyAdd(Factor, Addend, APFloat::rmNearestTiesToEven);
+    return Result.isFinite() || Error(E);
+  }
+
+  // The host's sqrt is IEEE 754's, correctly rounded. Its log is as accurate
+  // as the host's libm.
+  case Builtin::BI__builtin_sqrt:
+  case Builtin::BI__builtin_log: {
+    if (!EvaluateFloat(E->getArg(0), Result, Info))
+      return false;
+    const bool Log = E->getBuiltinCallee() == Builtin::BI__builtin_log;
+    if (Result.isNaN() || (Result.isNegative() && !Result.isZero()) ||
+        (Log && Result.isZero()))
+      return Error(E);
+    const double X = Result.convertToDouble();
+    Result = APFloat(Log ? std::log(X) : std::sqrt(X));
+    return true;
+  }
 
   // FIXME: Builtin::BI__builtin_powi
   // FIXME: Builtin::BI__builtin_powif
