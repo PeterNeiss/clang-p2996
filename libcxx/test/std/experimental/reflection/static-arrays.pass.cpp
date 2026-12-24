@@ -50,6 +50,26 @@ static_assert(infos.size() == 1);
 static_assert(infos[0] == ^^Cls::k);
 }  // namespace static_arrays
 
+                              // ==============
+                              // static_objects
+                              // ==============
+
+namespace static_objects {
+struct Point {
+  int x, y;
+  bool operator==(const Point&) const = default;
+};
+constexpr const Point *p = std::define_static_object(Point{1, 2});
+static_assert(*p == Point{1, 2});
+static_assert(p == std::define_static_object(Point{1, 2}));
+
+constexpr const int *i = std::define_static_object(3);
+static_assert(*i == 3);
+
+template <const Point *P> constexpr int sum = P->x + P->y;
+static_assert(sum<std::define_static_object(Point{3, 4})> == 7);
+}  // namespace static_objects
+
                                // ==============
                                // static_strings
                                // ==============

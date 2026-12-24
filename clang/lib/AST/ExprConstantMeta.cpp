@@ -626,6 +626,11 @@ static bool define_unscoped_enum(APValue &Result, ASTContext &C,
                              QualType ResultTy, SourceRange Range,
                              ArrayRef<Expr *> Args, Decl *ContainingDecl);
 
+static bool has_parent(APValue &Result, ASTContext &C, MetaActions &Meta,
+                       EvalFn Evaluator, DiagFn Diagnoser, bool AllowInjection,
+                       QualType ResultTy, SourceRange Range,
+                       ArrayRef<Expr *> Args, Decl *ContainingDecl);
+
 static bool define_encoded_static_string(APValue &Result, ASTContext &C,
                                          MetaActions &Meta, EvalFn Evaluator,
                                          DiagFn Diagnoser, bool AllowInjection,
@@ -972,6 +977,9 @@ static constexpr Metafunction Metafunctions[] = {
 
   // P3867: define_encoded_static_string
   { Metafunction::MFRK_spliceFromArg, 3, 3, define_encoded_static_string },
+
+  // P2996: has_parent (last, so that the others keep their numbers)
+  { Metafunction::MFRK_bool, 1, 1, has_parent },
 };
 constexpr const unsigned NumMetafunctions = sizeof(Metafunctions) /
                                             sizeof(Metafunction);
@@ -4675,6 +4683,27 @@ bool has_linkage(APValue &Result, ASTContext &C, MetaActions &Meta,
       result = (VD->hasLinkage());
     }
   }
+  return SetAndSucceed(Result, makeBool(C, result));
+}
+
+// Whether parent_of has a result: not for the global namespace, an entity with
+// C language linkage, a type without a declaration, a value or an object.
+bool has_parent(APValue &Result, ASTContext &C, MetaActions &Meta,
+                EvalFn Evaluator, DiagFn Diagnoser, bool AllowInjection,
+                QualType ResultTy, SourceRange Range, ArrayRef<Expr *> Args,
+                Decl *ContainingDecl) {
+  assert(Args[0]->getType()->isReflectionType());
+  assert(ResultTy == C.BoolTy);
+
+  APValue RV;
+  if (!Evaluator(RV, Args[0], true))
+    return true;
+
+  APValue Scratch;
+  decltype(Diagnoser) SwallowDiags {};
+  bool result = !parent_of(Scratch, C, Meta, Evaluator, SwallowDiags,
+                           AllowInjection, C.MetaInfoTy, Range, Args,
+                           ContainingDecl);
   return SetAndSucceed(Result, makeBool(C, result));
 }
 

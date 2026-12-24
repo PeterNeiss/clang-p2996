@@ -55,6 +55,7 @@ consteval auto source_location_of(info r) -> source_location;
 
 // type queries
 consteval auto type_of(info) -> info;
+consteval auto has_parent(info) -> bool;
 consteval auto parent_of(info) -> info;
 consteval auto dealias(info) -> info;
 
@@ -602,6 +603,9 @@ enum : unsigned {
 
   // P3867: define_encoded_static_string
   __metafn_define_encoded_static_string,
+
+  // P2996: has_parent
+  __metafn_has_parent,
 };
 
 consteval auto __workaround_expand_compiler_builtins(info type) -> info;
@@ -939,6 +943,11 @@ consteval auto source_location_of(info r) -> source_location {
 // Returns the type of the provided reflection of an expression.
 consteval auto type_of(info r) -> info {
   return __metafunction(detail::__metafn_type_of, r);
+}
+
+// Returns whether the reflected entity or base class relationship has a parent.
+consteval auto has_parent(info r) -> bool {
+  return __metafunction(detail::__metafn_has_parent, r);
 }
 
 // Returns the containing class or namespace of a class or namespace member.
@@ -2656,6 +2665,20 @@ consteval auto define_static_array(R &&elems)
   {
     return span<const ValTy>();
   }
+}
+
+// Returns a pointer to an object of static storage duration with t's value.
+template <class T>
+consteval auto define_static_object(T &&t) -> const remove_cvref_t<T> * {
+  using U = remove_cvref_t<T>;
+  if constexpr (meta::is_class_type(^^U) || meta::is_union_type(^^U))
+    return addressof(meta::extract<const U &>(
+        meta::reflect_constant(std::forward<T>(t))));
+  else if constexpr (meta::is_array_type(^^U))
+    return addressof(meta::extract<const U &>(
+        meta::reflect_constant_array(std::forward<T>(t))));
+  else
+    return define_static_array(span(addressof(t), 1)).data();
 }
 
 // Returns a static string having the provided contents.
