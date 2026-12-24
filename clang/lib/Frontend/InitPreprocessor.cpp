@@ -763,6 +763,10 @@ static void InitializeCPlusPlusFeatureTestMacros(const LangOptions &LangOpts,
     Builder.defineMacro("__cpp_explicit_this_parameter", "202110L");
   }
 
+  // C++26 features.
+  if (LangOpts.Reflection)
+    Builder.defineMacro("__cpp_impl_reflection", "202506L");
+
   // We provide those C++23 features as extensions in earlier language modes, so
   // we also define their feature test macros.
   if (LangOpts.CPlusPlus11)
