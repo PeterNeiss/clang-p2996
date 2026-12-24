@@ -1,8 +1,9 @@
 # clang-p2996 with fixes for libq
 
 This is [Bloomberg's experimental Clang](https://github.com/bloomberg/clang-p2996) with C++26 reflection (P2996), plus
-four fixes that [libq](https://github.com/PeterNeiss/libq) needs. Everything else is Bloomberg's work: their branch
-`p2996` at `02428a83f`, with [their description](../P2996.md). It is a Clang 21, and as experimental as the original.
+the fixes and the parts of C++26 that [libq](https://github.com/PeterNeiss/libq) needs. Everything else is Bloomberg's
+work: their branch `p2996` at `02428a83f`, with [their description](../P2996.md). It is a Clang 21, and as experimental
+as the original.
 
 ## The fixes
 
@@ -12,19 +13,32 @@ four fixes that [libq](https://github.com/PeterNeiss/libq) needs. Everything els
 | [7bc048cc0](https://github.com/PeterNeiss/clang-p2996/commit/7bc048cc0bba) | `members_of` lists the members of a reopened namespace in the order of their declaration. It started with the last block, and an empty last block hid all members. |
 | [6ccd3099c](https://github.com/PeterNeiss/clang-p2996/commit/6ccd3099c7d6) | `template_arguments_of` gives the value of a pointer argument, not the object that it points to. ([#362](https://github.com/bloomberg/clang-p2996/pull/362) at Bloomberg's has a more thorough fix.) |
 | [00b08b15b](https://github.com/PeterNeiss/clang-p2996/commit/00b08b15b6d6) | A lambda in the condition of an `if constexpr` within a generic lambda compiles again. This is [LLVM's fix](https://github.com/llvm/llvm-project/pull/149121) by Dan Katz, from Clang 22. |
+| [1d68f615f](https://github.com/PeterNeiss/clang-p2996/commit/1d68f615fdcf) | `decltype` of a variable template declared `auto` in a class template deduces its type. This is [LLVM's fix](https://github.com/llvm/llvm-project/pull/161231) by Corentin Jabot, from Clang 22. |
+| [4e6e1aa4d](https://github.com/PeterNeiss/clang-p2996/commit/4e6e1aa4d64f) | Taking the address of a template parameter object no longer stops a compiler built with assertions. LLVM's current sources have the same change. |
 
-Each comes with tests. The reflection tests of Clang and libc++ and Clang's C++ tests (`SemaCXX`, `SemaTemplate`, `CXX`)
-give the same results as without the fixes.
+## Added parts of C++26
+
+| Commit | What it adds |
+|---|---|
+| [a3a94d89d](https://github.com/PeterNeiss/clang-p2996/commit/a3a94d89dad2) | The feature-test macro `__cpp_impl_reflection` (202506L) under `-freflection`. |
+| [ab3f95b3a](https://github.com/PeterNeiss/clang-p2996/commit/ab3f95b3ac10) | `__builtin_fma`, `__builtin_sqrt` and `__builtin_log` in constant expressions. |
+| [f943c6c1d](https://github.com/PeterNeiss/clang-p2996/commit/f943c6c1d9ed) | `std::meta::has_parent` and `std::define_static_object`. |
+| [899b9d3c1](https://github.com/PeterNeiss/clang-p2996/commit/899b9d3c181a) | `std::constant_wrapper` with `std::cw`, and `std::views::cartesian_product`: LLVM's own, by Hui, Yihan Wang and PaulXiCao. |
+
+Each comes with tests. The reflection tests of Clang and libc++ and Clang's C++ tests (`Sema`, `SemaCXX`, `SemaTemplate`,
+`CXX`, `AST`) show no new failure.
 
 ## Use for libq
 
-libq is a C++26 library for numbers whose range and step size are part of the type. It supports GCC 16. This compiler
-serves to check it with a second one, on an experimental branch of libq that is not published. Released versions of libq
-do not compile with it.
+libq is a C++26 library for numbers whose range and step size are part of the type. It is developed with GCC 16; this
+compiler checks it with a second one, and with a second standard library.
+[Building with Clang](https://github.com/PeterNeiss/libq/blob/main/docs/advanced/clang.md) in libq's documentation has the
+options. libq 0.15.0 and older do not compile with it.
 
-With that branch, 44 of libq's 46 examples compile and print the same as with GCC; the other two need parts of the
-standard library that libc++ 21 does not have. The math functions store the same bits as with GCC for every input of all
-59 certified input and output types that can be checked completely, up to 2³² inputs each.
+## Prebuilt
+
+The [releases](https://github.com/PeterNeiss/clang-p2996/releases) hold a build for x86-64 Linux with glibc 2.38 and
+GCC 13.2's libstdc++ or newer, such as Ubuntu 24.04. Unpack it anywhere.
 
 ## Build
 
